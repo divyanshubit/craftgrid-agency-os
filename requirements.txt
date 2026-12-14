@@ -3,5 +3,5 @@ uvicorn
 pydantic
 requests
 duckduckgo-search
-xhtml2pdf
+fpdf2
 psycopg2-binary
