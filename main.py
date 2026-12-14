@@ -1,3 +1,29 @@
+import os
+import sqlite3
+import re
+import csv
+import io
+import json
+import html
+import smtplib
+import imaplib
+import email
+from email.header import decode_header
+import time
+import random
+import threading
+from datetime import datetime, timedelta
+from email.utils import formataddr, formatdate, make_msgid
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse, StreamingResponse, Response
+from pydantic import BaseModel
+import requests
+from duckduckgo_search import DDGS
+from fpdf import FPDF
 def build_quote_invoice_pdf_bytes(req: QuoteInvoiceRequest) -> bytes:
     inv_no = f"CG-{datetime.now().strftime('%y%m%d-%H%M')}"
     issue_date = datetime.now().strftime("%d %b %Y")
