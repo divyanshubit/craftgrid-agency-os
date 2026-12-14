@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CraftGrid Studio - 24/7 Cloud AI Agency OS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#fdfaf6] text-stone-800 min-h-screen flex flex-col font-sans">
+
+  <!-- Top Navbar -->
+  <nav class="bg-white border-b border-amber-200/70 px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center text-white font-bold shadow">
+        CG
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 id="navBrandTitle" class="font-bold text-base text-stone-900">CraftGrid Studio <span class="text-xs font-semibold text-emerald-600">AI Agency OS</span></h1>
+          <span id="dbModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">Connecting...</span>
+        </div>
+        <p class="text-xs text-stone-500">Lead Finder + Spam-Safe Outreach + Mail Center + Builder + UPI Invoices</p>
+      </div>
+    </div>
+
+    <!-- Main Module Switcher Tabs -->
+    <div class="flex flex-wrap items-center gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200">
+      <button id="navTabLeads" onclick="switchMainTab('leads')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition">
+        1. Auto-Pilot & Leads
+      </button>
+      <button id="navTabMails" onclick="switchMainTab('mails')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-stone-600 hover:text-stone-900 transition flex items-center gap-1.5">
+        <span>2. Live Mail Center</span>
+        <span id="navReplyBadge" class="hidden px-1.5 py-0.2 rounded-full bg-violet-600 text-white text-[10px]">0</span>
+      </button>
+      <button id="navTabBuilder" onclick="switchMainTab('builder')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-stone-600 hover:text-stone-900 transition">
+        3. AI Project Builder
+      </button>
+      <button id="navTabQuote" onclick="switchMainTab('quote')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-700 hover:text-emerald-900 transition">
+        4. Quote & UPI Invoice
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="toggleSettings()" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition">
+        Company & UPI Setup
+      </button>
+      <a href="/api/export-csv" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition">
+        Export CSV
+      </a>
+    </div>
+  </nav>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-stone-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-amber-100 max-h-[90vh] overflow-y-auto">
+      <h2 class="text-lg font-bold text-stone-900 mb-1">Company, API & UPI Payment Setup</h2>
+      <p class="text-xs text-stone-500 mb-4">Ye settings cloud database mein save hoti hain—aap phone aur laptop dono se same account access kar sakte hain.</p>
+
+      <div class="space-y-3">
+        <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2.5">
+          <p class="text-xs font-bold text-amber-900">Your Agency / Company Identity</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 mb-1">Aapka Naam</label>
+              <input id="senderName" oninput="updateBrandPreview()" type="text" placeholder="Divyanshu" class="w-full px-3 py-1.5 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 mb-1">Company / Agency Name</label>
+              <input id="agencyName" oninput="updateBrandPreview()" type="text" placeholder="CraftGrid Studio" class="w-full px-3 py-1.5 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-700 mb-1">Company Tagline</label>
+            <input id="agencyTagline" type="text" placeholder="Websites & Custom Business Software (India)" class="w-full px-3 py-1.5 text-sm bg-white border border-stone-300 rounded-lg" />
+          </div>
+          <div class="text-[11px] text-stone-600 bg-white px-2.5 py-1.5 rounded-lg border border-amber-200/80">
+            Client Inbox Preview: <strong id="brandPreviewText" class="text-stone-900">Divyanshu - CraftGrid Studio</strong>
+          </div>
+        </div>
+
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2">
+          <p class="text-xs font-bold text-emerald-900">Payments (For Quotation & UPI QR Invoice PDF)</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 mb-1">Your PhonePe / UPI ID</label>
+              <input id="upiId" type="text" placeholder="divyanshu@ybl" class="w-full px-3 py-1.5 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 mb-1">Razorpay.me / Payment Link (Optional)</label>
+              <input id="paymentLink" type="text" placeholder="https://razorpay.me/@craftgrid" class="w-full px-3 py-1.5 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Google Gemini API Key</label>
+          <input id="geminiKey" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-stone-700 mb-1">Gmail Address</label>
+            <input id="senderEmail" oninput="updateBrandPreview()" type="email" placeholder="yourname@gmail.com" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-700 mb-1">16-Digit App Password</label>
+            <input id="appPassword" type="password" placeholder="abcd efgh ijkl mnop" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+          </div>
+        </div>
+
+        <hr class="border-stone-200 my-2" />
+        <p class="text-xs font-bold text-stone-700">Optional: Client Project Backend Keys</p>
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Web3Forms Access Key</label>
+          <input id="web3Key" type="text" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-stone-700 mb-1">Supabase URL</label>
+            <input id="supaUrl" type="text" placeholder="https://xyz.supabase.co" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-700 mb-1">Supabase Anon Key</label>
+            <input id="supaKey" type="password" placeholder="eyJhbGci..." class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 flex justify-end gap-2">
+        <button onclick="toggleSettings()" class="px-4 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-100 rounded-lg">Cancel</button>
+        <button id="saveSettingsBtn" onclick="saveSettings()" class="px-4 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg shadow">Save All Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 1: ALL-INDIA AUTO-PILOT & CRM ==================== -->
+  <main id="viewLeads" class="max-w-6xl w-full mx-auto p-6 space-y-6">
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl p-4 shadow-xs">
+        <p class="text-xs font-semibold text-amber-800 uppercase">Unique Leads DB</p>
+        <p id="kpiTotal" class="text-2xl font-bold text-stone-900 mt-1">0</p>
+      </div>
+      <div class="bg-gradient-to-br from-sky-50 to-indigo-50 border border-sky-200/80 rounded-2xl p-4 shadow-xs">
+        <p class="text-xs font-semibold text-sky-800 uppercase">Cold Emails Sent</p>
+        <p id="kpiSent" class="text-2xl font-bold text-stone-900 mt-1">0</p>
+      </div>
+      <div class="bg-gradient-to-br from-violet-50 to-purple-50 border border-violet-200/80 rounded-2xl p-4 shadow-xs cursor-pointer" onclick="switchMainTab('mails')">
+        <p class="text-xs font-semibold text-violet-800 uppercase">Client Replies →</p>
+        <p id="kpiReplied" class="text-2xl font-bold text-stone-900 mt-1">0</p>
+      </div>
+      <div class="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200/80 rounded-2xl p-4 shadow-xs">
+        <p class="text-xs font-semibold text-emerald-800 uppercase">Deals Won</p>
+        <p id="kpiWon" class="text-2xl font-bold text-stone-900 mt-1">0</p>
+      </div>
+    </div>
+
+    <!-- ALL-INDIA AUTO-PILOT CAMPAIGN ENGINE -->
+    <div class="bg-white border-2 border-amber-300/80 rounded-2xl p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="apPulse" class="w-2.5 h-2.5 rounded-full bg-stone-400"></span>
+            <h2 class="font-bold text-base text-stone-900">24/7 Cloud Auto-Pilot Campaign (Spam-Safe Outreach)</h2>
+          </div>
+          <p class="text-xs text-stone-500 mt-0.5">Plain-text, link-free emails with upfront 5,999 INR pricing & 45–75s human pacing.</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-[#fdfaf6] border border-stone-300 rounded-xl px-3 py-1.5">
+            <span class="text-[11px] font-semibold text-stone-600">Daily Cap:</span>
+            <select id="dailyCapInput" class="text-xs font-bold text-stone-900 bg-transparent focus:outline-none">
+              <option value="10" selected>10 Emails (Warm-up Safe)</option>
+              <option value="25">25 Emails</option>
+              <option value="40">40 Emails</option>
+            </select>
+          </div>
+          <button id="startApBtn" onclick="startAutoPilot()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-xs shadow transition">
+            Start Auto-Pilot
+          </button>
+          <button id="stopApBtn" onclick="stopAutoPilot()" class="hidden px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow transition">
+            Stop Campaign
+          </button>
+        </div>
+      </div>
+
+      <!-- Multi-City & Multi-Category Selection -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-[#fdfaf6] p-3.5 rounded-xl border border-stone-200">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold text-stone-800">Target Indian Cities</span>
+            <button onclick="toggleAllBoxes('cityBox')" class="text-[11px] font-semibold text-amber-700 hover:underline">Select / Clear All</button>
+          </div>
+          <div id="cityList" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-1.5 mt-2.5">
+            <input id="customCityInput" type="text" placeholder="Add custom city (e.g. Kota)" class="flex-1 px-2.5 py-1 text-xs bg-white border border-stone-300 rounded-lg" />
+            <button onclick="addCustomChip('cityList', 'cityBox', 'customCityInput')" class="px-2.5 py-1 bg-stone-800 text-white text-xs font-semibold rounded-lg">+ Add</button>
+          </div>
+        </div>
+
+        <div class="bg-[#fdfaf6] p-3.5 rounded-xl border border-stone-200">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold text-stone-800">Target Small Business Categories</span>
+            <button onclick="toggleAllBoxes('catBox')" class="text-[11px] font-semibold text-amber-700 hover:underline">Select / Clear All</button>
+          </div>
+          <div id="catList" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-1.5 mt-2.5">
+            <input id="customCatInput" type="text" placeholder="Add custom niche (e.g. Bakery)" class="flex-1 px-2.5 py-1 text-xs bg-white border border-stone-300 rounded-lg" />
+            <button onclick="addCustomChip('catList', 'catBox', 'customCatInput')" class="px-2.5 py-1 bg-stone-800 text-white text-xs font-semibold rounded-lg">+ Add</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Auto-Pilot Status & Activity Log -->
+      <div class="bg-stone-900 text-stone-200 rounded-xl p-3.5 text-xs space-y-2">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-stone-700 pb-2">
+          <div>
+            <span class="text-stone-400">Status:</span>
+            <span id="apTaskText" class="font-bold text-amber-400 ml-1">Idle (24/7 Cloud Sync Active)</span>
+          </div>
+          <div class="flex gap-3 text-[11px]">
+            <span>Scraped: <strong id="apStatLeads" class="text-white">0</strong></span>
+            <span>Sent: <strong id="apStatSent" class="text-emerald-400">0</strong></span>
+            <span>Auto-Replied: <strong id="apStatReplies" class="text-violet-400">0</strong></span>
+          </div>
+        </div>
+        <div id="apLogBox" class="font-mono text-[11px] text-stone-300 max-h-28 overflow-y-auto space-y-1">
+          <div class="text-stone-500">Logs yahan live dikhenge jab aap Start Auto-Pilot dabayenge...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Manual Controls -->
+    <details open class="bg-white border border-stone-200 rounded-2xl p-4 shadow-xs">
+      <summary class="text-xs font-bold text-stone-700 cursor-pointer">Quick Manual Controls (Single Scrape / Inbox Reply / 1-Click Test Mail)</summary>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 pt-3 border-t border-stone-100">
+        <div class="space-y-2">
+          <p class="text-[11px] font-bold text-stone-600">1. Single City Scrape</p>
+          <div class="flex gap-1.5">
+            <input id="catInput" type="text" placeholder="Category" class="w-1/2 px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg" />
+            <input id="cityInput" type="text" placeholder="City" class="w-1/2 px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg" />
+          </div>
+          <button onclick="findLeads()" class="w-full py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg">Scrape Single</button>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-[11px] font-bold text-stone-600">2. Manual Inbox Sync (Auto-Reply)</p>
+          <p class="text-[11px] text-stone-500">Server 24/7 check karta hai; turant check ke liye dabayein.</p>
+          <button id="syncBtn" onclick="checkAndAutoReply(false)" class="w-full py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-lg">Check Replies Now</button>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-[11px] font-bold text-stone-600">3. Add Manual / Test Lead & Send</p>
+          <div class="flex gap-1.5">
+            <input id="mName" type="text" placeholder="Business Name" class="w-1/2 px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg" />
+            <input id="mEmail" type="email" placeholder="Email ID" class="w-1/2 px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg" />
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="addManualLead()" class="w-1/2 py-1.5 bg-stone-800 hover:bg-stone-900 text-white text-xs font-bold rounded-lg">Save Lead</button>
+            <button id="testMailBtn" onclick="sendSingleTestMail()" class="w-1/2 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg">Send 1 Email Now</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Leads Table -->
+    <div class="bg-white border border-amber-200/70 rounded-2xl shadow-xs overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-stone-200 flex justify-between items-center">
+        <h2 class="font-bold text-sm text-stone-900">All-India CRM Pipeline</h2>
+        <button onclick="loadLeads()" class="text-xs font-semibold text-amber-700 hover:underline">Refresh Table</button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-[#fdfaf6] border-b border-stone-200 text-[11px] font-bold text-stone-600 uppercase">
+              <th class="py-3 px-4">Business</th>
+              <th class="py-3 px-4">Email</th>
+              <th class="py-3 px-4">Stage</th>
+              <th class="py-3 px-4">Mail Thread</th>
+              <th class="py-3 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="leadsTableBody" class="divide-y divide-stone-100 text-xs"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== VIEW 2: LIVE MAIL & REPLY CENTER DASHBOARD ==================== -->
+  <section id="viewMails" class="hidden max-w-6xl w-full mx-auto p-6 space-y-5">
+
+    <div class="bg-white border border-amber-200/80 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="mFilterAll" onclick="setMailFilter('all')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stone-900 text-white">All Mails (0)</button>
+        <button id="mFilterReplied" onclick="setMailFilter('replied')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-violet-50 text-violet-800 hover:bg-violet-100">Client Replies (0)</button>
+        <button id="mFilterSent" onclick="setMailFilter('sent')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-800 hover:bg-sky-100">Sent Cold Mails (0)</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <input id="mailSearchInput" oninput="renderMailDashboard()" type="text" placeholder="Search business or email..." class="px-3 py-1.5 text-xs bg-[#fdfaf6] border border-stone-300 rounded-xl w-52" />
+        <button onclick="checkAndAutoReply(false)" class="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-xs">
+          Sync Inbox Now
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-[540px]">
+      <div class="lg:col-span-4 bg-white border border-stone-200 rounded-2xl shadow-xs overflow-hidden flex flex-col">
+        <div class="px-4 py-3 bg-[#fdfaf6] border-b border-stone-200 text-xs font-bold text-stone-700">
+          Conversations
+        </div>
+        <div id="mailThreadList" class="divide-y divide-stone-100 overflow-y-auto max-h-[560px]">
+          <div class="p-6 text-center text-xs text-stone-400">Abhi koi mail send ya receive nahi hua hai.</div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-8 bg-white border border-stone-200 rounded-2xl shadow-xs p-5 flex flex-col justify-between">
+        <div id="mailThreadDetail" class="space-y-4 overflow-y-auto max-h-[440px]">
+          <div class="h-64 flex flex-col items-center justify-center text-stone-400 text-xs">
+            <p class="font-semibold text-stone-600 text-sm mb-1">Mail & Reply Viewer</p>
+            <p>Left list se kisi bhi client par click karke poora Sent Mail, Client Reply aur AI Summary dekhein.</p>
+          </div>
+        </div>
+
+        <div id="directReplyBox" class="hidden pt-4 mt-4 border-t border-stone-200 space-y-2">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <span class="text-xs font-bold text-stone-800">Send Manual Follow-Up / Direct Reply</span>
+            <div class="flex gap-3">
+              <button id="openQuoteFromMailBtn" class="text-xs font-bold text-emerald-700 hover:underline">Send Quote & UPI Invoice →</button>
+              <button id="openBuilderFromMailBtn" class="text-xs font-bold text-amber-700 hover:underline">Build Website/App →</button>
+            </div>
+          </div>
+          <textarea id="directReplyInput" rows="3" placeholder="Apni taraf se koi follow-up ya custom message likhein..." class="w-full p-2.5 text-xs bg-[#fdfaf6] border border-stone-300 rounded-xl focus:outline-none focus:border-amber-500"></textarea>
+          <div class="flex justify-end">
+            <button id="sendDirectReplyBtn" onclick="sendDirectReply()" class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold">
+              Send Reply Now
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: AI PROJECT BUILDER ==================== -->
+  <section id="viewBuilder" class="hidden flex-1 flex overflow-hidden h-[calc(100vh-62px)]">
+    <aside class="w-[380px] bg-white border-r border-amber-200/70 p-4 flex flex-col justify-between overflow-y-auto">
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-stone-700 uppercase mb-1.5">1. Software / Website Type</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button id="bModeWebsite" onclick="setBuildMode('website')" class="py-2 px-2 rounded-xl text-[11px] font-bold border-2 border-amber-500 bg-amber-50 text-amber-900">
+              Website + Form
+            </button>
+            <button id="bModeCrm" onclick="setBuildMode('crm')" class="py-2 px-2 rounded-xl text-[11px] font-bold border border-stone-200 bg-stone-50 text-stone-600">
+              Local CRM
+            </button>
+            <button id="bModeFullstack" onclick="setBuildMode('fullstack')" class="py-2 px-2 rounded-xl text-[11px] font-bold border border-stone-200 bg-stone-50 text-stone-600">
+              Cloud DB App
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label class="block text-xs font-bold text-stone-700 uppercase">2. Client Project Requirement</label>
+            <span id="editModeTag" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Edit Mode</span>
+          </div>
+          <textarea id="buildPrompt" rows="7" placeholder="Client ke liye kya banana hai likhein..." class="w-full p-3 text-sm bg-[#fdfaf6] border border-stone-300 rounded-xl focus:outline-none focus:border-amber-500 resize-none"></textarea>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="buildBtn" onclick="buildProject()" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-sm shadow transition">
+            Generate Project
+          </button>
+          <button onclick="resetBuilder()" class="px-3 py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold">
+            Reset
+          </button>
+        </div>
+
+        <p id="buildStatus" class="text-xs text-stone-600 font-medium min-h-[18px]"></p>
+      </div>
+
+      <div class="pt-3 border-t border-stone-200 text-[11px] text-stone-500">
+        Ek baar project banne ke baad aap same box mein changes likh kar update bhi kar sakte hain.
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col bg-stone-100 overflow-hidden">
+      <div class="bg-white border-b border-stone-200 px-4 py-2 flex items-center justify-between">
+        <div class="flex items-center gap-1.5 bg-stone-100 p-1 rounded-lg">
+          <button id="subTabPreview" onclick="switchSubTab('preview')" class="px-3 py-1 rounded-md text-xs font-bold bg-white text-stone-900 shadow-xs">Live Preview</button>
+          <button id="subTabCode" onclick="switchSubTab('code')" class="px-3 py-1 rounded-md text-xs font-bold text-stone-600">View Code & SQL</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="copyBuiltCode()" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold">Copy Code</button>
+          <button onclick="downloadBuiltHTML()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Download index.html</button>
+        </div>
+      </div>
+
+      <div id="previewPane" class="flex-1 p-4 overflow-auto">
+        <iframe id="liveFrame" class="w-full h-full bg-white rounded-xl shadow border border-stone-200" srcdoc="<div style='font-family:sans-serif;display:flex;height:85vh;align-items:center;justify-content:center;color:#78716c;flex-direction:column;'><h2>CraftGrid Project Studio Ready</h2><p>Leads tab se kisi bhi client par 'Build →' click karein.</p></div>"></iframe>
+      </div>
+
+      <div id="codePane" class="hidden flex-1 p-4 overflow-auto">
+        <textarea id="codeViewer" readonly class="w-full h-full p-4 font-mono text-xs bg-stone-900 text-emerald-300 rounded-xl focus:outline-none"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 4: QUOTATION & UPI INVOICE GENERATOR ==================== -->
+  <section id="viewQuote" class="hidden max-w-5xl w-full mx-auto p-6 space-y-6">
+    <div class="bg-white border-2 border-emerald-300/80 rounded-2xl p-6 shadow-sm space-y-5">
+      <div class="flex flex-wrap justify-between items-center gap-3 border-b border-stone-100 pb-4">
+        <div>
+          <h2 class="font-bold text-lg text-stone-900">Client Quotation & Advance UPI Invoice Generator</h2>
+          <p class="text-xs text-stone-500">Client confirm hote hi 50% advance PhonePe/UPI QR Code aur Payment Link ke saath clean PDF generate ya direct email karein.</p>
+        </div>
+        <button onclick="toggleSettings()" class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
+          Edit UPI ID / Payment Link
+        </button>
+      </div>
+
+      <!-- Auto-fill from CRM Lead -->
+      <div class="bg-[#fdfaf6] p-3.5 rounded-xl border border-stone-200 flex flex-wrap items-center gap-3">
+        <span class="text-xs font-bold text-stone-700">Auto-Fill From CRM Lead:</span>
+        <select id="qLeadSelect" onchange="fillQuoteFromLead(this.value)" class="flex-1 min-w-[220px] px-3 py-1.5 text-xs bg-white border border-stone-300 rounded-lg font-semibold">
+          <option value="">-- Select a Client or Type Manually Below --</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Left Column -->
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Client Business Name *</label>
+            <input id="qClientBiz" type="text" placeholder="e.g. Agarwal Real Estate" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">Client City</label>
+              <input id="qClientCity" type="text" value="Jaipur" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">Client Email (For Direct Send)</label>
+              <input id="qClientEmail" type="email" placeholder="client@gmail.com" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Select Package</label>
+            <select id="qPackagePreset" onchange="applyPackagePreset()" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-xl font-semibold">
+              <option value="starter">Starter Business Website — ₹5,999 (₹3,000 Advance)</option>
+              <option value="business" selected>Business Website + WhatsApp & Booking — ₹9,999 (₹5,000 Advance)</option>
+              <option value="software">Custom Business Software / Cloud CRM — ₹14,999 (₹7,500 Advance)</option>
+              <option value="custom">Custom Package & Amount</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Package Title on Invoice</label>
+            <input id="qPackageName" type="text" value="Business Website + WhatsApp & Booking System" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl" />
+          </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="space-y-3">
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">Total (₹ INR)</label>
+              <input id="qTotalAmt" oninput="autoCalcAdvance()" type="number" value="9999" class="w-full px-3 py-2 text-sm font-bold border border-stone-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-emerald-800 mb-1">50% Advance (₹)</label>
+              <input id="qAdvanceAmt" type="number" value="5000" class="w-full px-3 py-2 text-sm font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">Delivery Time</label>
+              <input id="qDeliveryDays" type="text" value="2-3 Working Days" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Deliverables Included (1 item per line)</label>
+            <textarea id="qDeliverables" rows="5" class="w-full p-3 text-xs border border-stone-300 rounded-xl leading-relaxed">Custom Mobile-Responsive Website Design
+Direct WhatsApp Click-to-Chat Integration
+Customer Appointment / Inquiry Lead Form
+Basic Local Google SEO & Speed Optimization
+7 Days Post-Launch Support & Free Minor Edits</textarea>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900">
+            Active Payment Details: <strong id="qUpiStatusText">Not Set</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="pt-4 border-t border-stone-200 flex flex-wrap justify-end gap-3">
+        <button id="qDownloadBtn" onclick="submitQuoteInvoice(false)" class="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold shadow transition">
+          Download Quote & UPI Invoice PDF
+        </button>
+        <button id="qEmailBtn" onclick="submitQuoteInvoice(true)" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow transition">
+          Email Quote PDF to Client Now
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const DEFAULT_CITIES = ["Jaipur", "Indore", "Lucknow", "Pune", "Ahmedabad", "Surat", "Chandigarh", "Bhopal", "Delhi", "Mumbai", "Bengaluru", "Hyderabad"];
+    const DEFAULT_CATS = ["Dental Clinic", "Gym & Fitness", "Interior Designer", "Coaching Institute", "Real Estate", "Skin Clinic", "Cafe & Restaurant", "CA Firm"];
+
+    let allLeads = [];
+    let buildMode = 'website';
+    let generatedHtml = '';
+    let apTimer = null;
+    let mailFilter = 'all';
+    let selectedMailLeadId = null;
+
+    function renderChips(containerId, boxClass, items) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = items.map(item => `
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-stone-300 text-[11px] font-medium cursor-pointer hover:border-amber-500">
+          <input type="checkbox" value="${item}" checked class="${boxClass} accent-amber-600" />
+          <span>${item}</span>
+        </label>
+      `).join('');
+    }
+
+    function addCustomChip(containerId, boxClass, inputId) {
+      const inp = document.getElementById(inputId);
+      const val = inp.value.trim();
+      if (!val) return;
+      const el = document.getElementById(containerId);
+      el.insertAdjacentHTML('beforeend', `
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-400 text-[11px] font-semibold cursor-pointer">
+          <input type="checkbox" value="${val}" checked class="${boxClass} accent-amber-600" />
+          <span>${val}</span>
+        </label>
+      `);
+      inp.value = '';
+    }
+
+    function toggleAllBoxes(boxClass) {
+      const boxes = document.querySelectorAll('.' + boxClass);
+      const anyUnchecked = Array.from(boxes).some(b => !b.checked);
+      boxes.forEach(b => b.checked = anyUnchecked);
+    }
+
+    function switchMainTab(tab) {
+      document.getElementById('viewLeads').classList.toggle('hidden', tab !== 'leads');
+      document.getElementById('viewMails').classList.toggle('hidden', tab !== 'mails');
+      document.getElementById('viewBuilder').classList.toggle('hidden', tab !== 'builder');
+      document.getElementById('viewQuote').classList.toggle('hidden', tab !== 'quote');
+
+      const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition';
+      const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-bold text-stone-600 hover:text-stone-900 transition';
+
+      document.getElementById('navTabLeads').className = tab === 'leads' ? activeCls : inactiveCls;
+      document.getElementById('navTabMails').className = (tab === 'mails' ? activeCls : inactiveCls) + ' flex items-center gap-1.5';
+      document.getElementById('navTabBuilder').className = tab === 'builder' ? activeCls : inactiveCls;
+      document.getElementById('navTabQuote').className = tab === 'quote'
+        ? activeCls
+        : 'px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-700 hover:text-emerald-900 transition';
+
+      if (tab === 'mails') renderMailDashboard();
+      if (tab === 'quote') refreshQuoteUpiBanner();
+    }
+
+    function openLeadInMailCenter(id) {
+      selectedMailLeadId = id;
+      switchMainTab('mails');
+    }
+
+    function openQuoteForLead(id) {
+      switchMainTab('quote');
+      document.getElementById('qLeadSelect').value = id;
+      fillQuoteFromLead(id);
+    }
+
+    function updateBrandPreview() {
+      const sName = document.getElementById('senderName').value.trim() || 'Divyanshu';
+      const aName = document.getElementById('agencyName').value.trim() || 'CraftGrid Studio';
+      const sEmail = document.getElementById('senderEmail').value.trim() || 'yourname@gmail.com';
+      document.getElementById('brandPreviewText').innerText = `${sName} - ${aName} <${sEmail}>`;
+    }
+
+    function refreshQuoteUpiBanner() {
+      const upi = localStorage.getItem('upi_id') || '';
+      const link = localStorage.getItem('payment_link') || '';
+      const txt = upi ? `UPI ID: ${upi} (QR Code Auto-Generated)` : 'UPI ID not set yet — click "Edit UPI ID / Payment Link" above';
+      document.getElementById('qUpiStatusText').innerText = link ? `${txt} | Link: ${link}` : txt;
+    }
+
+    async function loadSettings() {
+      try {
+        const res = await fetch('/api/cloud-settings');
+        const cloudCfg = await res.json();
+        if (cloudCfg && typeof cloudCfg === 'object') {
+          Object.keys(cloudCfg).forEach(k => {
+            if (cloudCfg[k]) localStorage.setItem(k, cloudCfg[k]);
+          });
+        }
+      } catch (e) {}
+
+      const aName = localStorage.getItem('agency_name') || 'CraftGrid Studio';
+      document.getElementById('geminiKey').value = localStorage.getItem('gemini_key') || '';
+      document.getElementById('senderName').value = localStorage.getItem('sender_name') || 'Divyanshu';
+      document.getElementById('agencyName').value = aName;
+      document.getElementById('agencyTagline').value = localStorage.getItem('agency_tagline') || 'Websites & Custom Business Software (India)';
+      document.getElementById('upiId').value = localStorage.getItem('upi_id') || '';
+      document.getElementById('paymentLink').value = localStorage.getItem('payment_link') || '';
+      document.getElementById('senderEmail').value = localStorage.getItem('sender_email') || '';
+      document.getElementById('appPassword').value = localStorage.getItem('app_password') || '';
+      document.getElementById('web3Key').value = localStorage.getItem('web3_key') || '';
+      document.getElementById('supaUrl').value = localStorage.getItem('supa_url') || '';
+      document.getElementById('supaKey').value = localStorage.getItem('supa_key') || '';
+      document.getElementById('navBrandTitle').innerHTML = `${aName} <span class="text-xs font-semibold text-emerald-600">AI Agency OS</span>`;
+      updateBrandPreview();
+      refreshQuoteUpiBanner();
+    }
+
+    function toggleSettings() {
+      document.getElementById('settingsModal').classList.toggle('hidden');
+    }
+
+    async function saveSettings() {
+      const aName = document.getElementById('agencyName').value.trim() || 'CraftGrid Studio';
+      const cfg = {
+        gemini_key: document.getElementById('geminiKey').value.trim(),
+        sender_name: document.getElementById('senderName').value.trim() || 'Divyanshu',
+        agency_name: aName,
+        agency_tagline: document.getElementById('agencyTagline').value.trim() || 'Websites & Custom Business Software (India)',
+        upi_id: document.getElementById('upiId').value.trim(),
+        payment_link: document.getElementById('paymentLink').value.trim(),
+        sender_email: document.getElementById('senderEmail').value.trim(),
+        app_password: document.getElementById('appPassword').value.trim(),
+        web3_key: document.getElementById('web3Key').value.trim(),
+        supa_url: document.getElementById('supaUrl').value.trim(),
+        supa_key: document.getElementById('supaKey').value.trim()
+      };
+
+      Object.keys(cfg).forEach(k => localStorage.setItem(k, cfg[k]));
+
+      const btn = document.getElementById('saveSettingsBtn');
+      btn.disabled = true;
+      btn.innerText = 'Saving...';
+      try {
+        await fetch('/api/cloud-settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cfg)
+        });
+      } catch (e) {}
+      btn.disabled = false;
+      btn.innerText = 'Save All Settings';
+
+      document.getElementById('navBrandTitle').innerHTML = `${aName} <span class="text-xs font-semibold text-emerald-600">AI Agency OS</span>`;
+      refreshQuoteUpiBanner();
+      toggleSettings();
+      alert(`Company branding (${aName}), UPI ID aur 24/7 Cloud Settings save ho gayi hain!`);
+    }
+
+    // --- QUOTE & UPI INVOICE LOGIC ---
+    function fillQuoteFromLead(id) {
+      const lead = allLeads.find(l => String(l.id) === String(id));
+      if (!lead) return;
+      document.getElementById('qClientBiz').value = lead.business_name;
+      document.getElementById('qClientCity').value = lead.city || 'India';
+      document.getElementById('qClientEmail').value = lead.email || '';
+    }
+
+    function applyPackagePreset() {
+      const p = document.getElementById('qPackagePreset').value;
+      if (p === 'starter') {
+        document.getElementById('qPackageName').value = 'Starter Business Website (1-3 Pages)';
+        document.getElementById('qTotalAmt').value = 5999;
+        document.getElementById('qAdvanceAmt').value = 3000;
+        document.getElementById('qDeliveryDays').value = '2 Working Days';
+        document.getElementById('qDeliverables').value = "Clean Mobile-Responsive Website (Up to 3 Pages)\nDirect WhatsApp & Call Button\nContact Inquiry Form\nBasic Google Indexing Setup";
+      } else if (p === 'business') {
+        document.getElementById('qPackageName').value = 'Business Website + WhatsApp & Booking System';
+        document.getElementById('qTotalAmt').value = 9999;
+        document.getElementById('qAdvanceAmt').value = 5000;
+        document.getElementById('qDeliveryDays').value = '2-3 Working Days';
+        document.getElementById('qDeliverables').value = "Custom Mobile-Responsive Website Design\nDirect WhatsApp Click-to-Chat Integration\nCustomer Appointment / Inquiry Lead Form\nBasic Local Google SEO & Speed Optimization\n7 Days Post-Launch Support & Free Minor Edits";
+      } else if (p === 'software') {
+        document.getElementById('qPackageName').value = 'Custom Business Software / Cloud CRM Dashboard';
+        document.getElementById('qTotalAmt').value = 14999;
+        document.getElementById('qAdvanceAmt').value = 7500;
+        document.getElementById('qDeliveryDays').value = '3-5 Working Days';
+        document.getElementById('qDeliverables').value = "Custom Web App / CRM Dashboard\nCloud Database Storage & Real-Time Search\nAdmin Login & Role Management\nExcel / CSV Export & Billing Reports\n15 Days Technical Support";
+      }
+    }
+
+    function autoCalcAdvance() {
+      const total = parseInt(document.getElementById('qTotalAmt').value) || 0;
+      document.getElementById('qAdvanceAmt').value = Math.round(total / 2);
+    }
+
+    async function submitQuoteInvoice(sendEmail) {
+      const client_business = document.getElementById('qClientBiz').value.trim();
+      if (!client_business) return alert('Pehle Client Business Name dalein!');
+
+      const payload = {
+        agency_name: localStorage.getItem('agency_name') || 'CraftGrid Studio',
+        sender_name: localStorage.getItem('sender_name') || 'Divyanshu',
+        agency_tagline: localStorage.getItem('agency_tagline') || 'Websites & Custom Business Software (India)',
+        sender_email: localStorage.getItem('sender_email') || '',
+        app_password: localStorage.getItem('app_password') || '',
+        upi_id: localStorage.getItem('upi_id') || '',
+        payment_link: localStorage.getItem('payment_link') || '',
+        client_business,
+        client_city: document.getElementById('qClientCity').value.trim() || 'India',
+        client_email: document.getElementById('qClientEmail').value.trim(),
+        package_name: document.getElementById('qPackageName').value.trim(),
+        deliverables: document.getElementById('qDeliverables').value.trim(),
+        total_amount: parseInt(document.getElementById('qTotalAmt').value) || 5999,
+        advance_amount: parseInt(document.getElementById('qAdvanceAmt').value) || 3000,
+        delivery_days: document.getElementById('qDeliveryDays').value.trim() || '2-3 Working Days',
+        send_email: sendEmail
+      };
+
+      if (sendEmail && (!payload.client_email || !payload.sender_email || !payload.app_password)) {
+        return alert('Email bhejne ke liye Client Email aur Company Setup mein Gmail credentials zaroori hain!');
+      }
+
+      const btn = document.getElementById(sendEmail ? 'qEmailBtn' : 'qDownloadBtn');
+      const oldText = btn.innerText;
+      btn.disabled = true;
+      btn.innerText = sendEmail ? 'Sending Email...' : 'Generating PDF...';
+
+      try {
+        const res = await fetch('/api/quote-invoice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (sendEmail) {
+          const data = await res.json();
+          alert(data.status === 'emailed' ? data.message : 'Error: ' + data.message);
+        } else {
+          const contentType = res.headers.get('content-type') || '';
+          if (contentType.includes('application/pdf')) {
+            const blob = await res.blob();
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${client_business.replace(/[^a-zA-Z0-9]/g, '_')}_Quote_Invoice.pdf`;
+            a.click();
+          } else {
+            const data = await res.json();
+            alert('Error: ' + data.message);
+          }
+        }
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = oldText;
+      }
+    }
+
+    // --- LIVE MAIL CENTER ---
+    function setMailFilter(f) {
+      mailFilter = f;
+      renderMailDashboard();
+    }
+
+    function renderMailDashboard() {
+      const mailLeads = allLeads.filter(l => l.email_body || l.client_reply || l.ai_reply);
+      const repliedCount = mailLeads.filter(l => l.client_reply || l.status === 'Replied').length;
+      const sentOnlyCount = mailLeads.filter(l => l.email_body && !l.client_reply).length;
+
+      document.getElementById('mFilterAll').innerText = `All Mails (${mailLeads.length})`;
+      document.getElementById('mFilterReplied').innerText = `Client Replies (${repliedCount})`;
+      document.getElementById('mFilterSent').innerText = `Sent Cold Mails (${sentOnlyCount})`;
+
+      const q = (document.getElementById('mailSearchInput').value || '').toLowerCase();
+      let filtered = mailLeads.filter(l =>
+        l.business_name.toLowerCase().includes(q) || l.email.toLowerCase().includes(q) || l.city.toLowerCase().includes(q)
+      );
+
+      if (mailFilter === 'replied') filtered = filtered.filter(l => l.client_reply || l.status === 'Replied');
+      if (mailFilter === 'sent') filtered = filtered.filter(l => l.email_body && !l.client_reply);
+
+      const listEl = document.getElementById('mailThreadList');
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="p-6 text-center text-xs text-stone-400">Is filter mein abhi koi mail nahi hai.</div>';
+        document.getElementById('directReplyBox').classList.add('hidden');
+        return;
+      }
+
+      if (!selectedMailLeadId || !filtered.some(l => l.id === selectedMailLeadId)) {
+        selectedMailLeadId = filtered[0].id;
+      }
+
+      listEl.innerHTML = filtered.map(l => {
+        const isSelected = l.id === selectedMailLeadId;
+        const snippet = l.client_reply || l.ai_reply || l.email_body || '';
+        return `
+          <div onclick="selectMailThread(${l.id})" class="p-3.5 cursor-pointer transition ${isSelected ? 'bg-amber-50 border-l-4 border-amber-500' : 'hover:bg-stone-50'}">
+            <div class="flex justify-between items-start gap-2">
+              <div class="font-bold text-xs text-stone-900 truncate">${l.business_name}</div>
+              <div class="flex gap-1 shrink-0">
+                ${l.client_reply ? '<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold">Replied</span>' : '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">Sent</span>'}
+              </div>
+            </div>
+            <div class="text-[11px] text-stone-500 truncate mt-0.5">${l.email} • ${l.city}</div>
+            <div class="text-[11px] text-stone-600 truncate mt-1">${snippet}</div>
+          </div>
+        `;
+      }).join('');
+
+      selectMailThread(selectedMailLeadId, false);
+    }
+
+    function selectMailThread(id, reRenderList = true) {
+      selectedMailLeadId = id;
+      if (reRenderList) {
+        renderMailDashboard();
+        return;
+      }
+      const lead = allLeads.find(l => l.id === id);
+      if (!lead) return;
+
+      const detailEl = document.getElementById('mailThreadDetail');
+      let html = `
+        <div class="flex flex-wrap justify-between items-center gap-2 pb-3 border-b border-stone-200">
+          <div>
+            <h3 class="font-bold text-base text-stone-900">${lead.business_name}</h3>
+            <p class="text-xs text-stone-500">${lead.email} • ${lead.category} (${lead.city})</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-stone-100 text-stone-800 text-xs font-bold">${lead.status}</span>
+        </div>
+      `;
+
+      if (lead.short_summary) {
+        html += `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
+            <p class="text-[11px] font-bold text-emerald-800 uppercase mb-1">Founder Executive Brief (Short Summary)</p>
+            <pre class="whitespace-pre-wrap font-sans text-xs text-stone-800 leading-relaxed">${lead.short_summary}</pre>
+          </div>
+        `;
+      }
+
+      if (lead.email_body) {
+        html += `
+          <div class="bg-sky-50/70 border border-sky-200 rounded-xl p-3.5">
+            <div class="flex justify-between text-[11px] font-bold text-sky-800 mb-1">
+              <span>1. Outgoing Cold Pitch Sent</span>
+              <span>Subject: ${lead.email_subject || '-'}</span>
+            </div>
+            <pre class="whitespace-pre-wrap font-sans text-xs text-stone-700 leading-relaxed">${lead.email_body}</pre>
+          </div>
+        `;
+      }
+
+      if (lead.client_reply) {
+        html += `
+          <div class="bg-violet-50 border border-violet-200 rounded-xl p-3.5">
+            <p class="text-[11px] font-bold text-violet-800 uppercase mb-1">2. Client Ka Reply (Inbox)</p>
+            <pre class="whitespace-pre-wrap font-sans text-xs text-stone-900 leading-relaxed">${lead.client_reply}</pre>
+          </div>
+        `;
+      }
+
+      if (lead.ai_reply) {
+        html += `
+          <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5">
+            <p class="text-[11px] font-bold text-amber-900 uppercase mb-1">3. Aapka Reply Sent</p>
+            <pre class="whitespace-pre-wrap font-sans text-xs text-stone-800 leading-relaxed">${lead.ai_reply}</pre>
+          </div>
+        `;
+      }
+
+      detailEl.innerHTML = html;
+      document.getElementById('directReplyBox').classList.remove('hidden');
+      document.getElementById('openQuoteFromMailBtn').onclick = () => openQuoteForLead(lead.id);
+      document.getElementById('openBuilderFromMailBtn').onclick = () => startProjectForLead(lead.id);
+    }
+
+    async function sendDirectReply() {
+      if (!selectedMailLeadId) return;
+      const message = document.getElementById('directReplyInput').value.trim();
+      if (!message) return alert('Pehle reply message likhein!');
+
+      const sender_email = localStorage.getItem('sender_email');
+      const app_password = localStorage.getItem('app_password');
+      const agency_name = localStorage.getItem('agency_name') || 'CraftGrid Studio';
+      const sender_name = localStorage.getItem('sender_name') || 'Divyanshu';
+      const agency_tagline = localStorage.getItem('agency_tagline') || 'Websites & Custom Business Software (India)';
+
+      if (!sender_email || !app_password) {
+        toggleSettings();
+        return alert('Pehle Gmail Address aur App Password save karein!');
+      }
+
+      const btn = document.getElementById('sendDirectReplyBtn');
+      btn.disabled = true;
+      btn.innerText = 'Sending...';
+      try {
+        const res = await fetch(`/api/leads/${selectedMailLeadId}/direct-reply`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sender_email, app_password, agency_name, sender_name, agency_tagline, message })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          document.getElementById('directReplyInput').value = '';
+          await loadLeads();
+          renderMailDashboard();
+          alert('Reply bhej diya gaya!');
+        } else {
+          alert('Error: ' + data.message);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Send Reply Now';
+      }
+    }
+
+    // --- AUTO-PILOT & LEADS ---
+    async function startAutoPilot() {
+      const gemini_key = localStorage.getItem('gemini_key');
+      const sender_email = localStorage.getItem('sender_email');
+      const app_password = localStorage.getItem('app_password');
+      const agency_name = localStorage.getItem('agency_name') || 'CraftGrid Studio';
+      const sender_name = localStorage.getItem('sender_name') || 'Divyanshu';
+      const agency_tagline = localStorage.getItem('agency_tagline') || 'Websites & Custom Business Software (India)';
+
+      if (!gemini_key || !sender_email || !app_password) {
+        toggleSettings();
+        return alert('Pehle Company & API Setup mein apni details dalein!');
+      }
+
+      const cities = Array.from(document.querySelectorAll('.cityBox:checked')).map(b => b.value);
+      const categories = Array.from(document.querySelectorAll('.catBox:checked')).map(b => b.value);
+      const daily_email_cap = parseInt(document.getElementById('dailyCapInput').value);
+
+      if (!cities.length || !categories.length) {
+        return alert('Kam se kam 1 City aur 1 Category select karein!');
+      }
+
+      const res = await fetch('/api/autopilot/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gemini_key, sender_email, app_password, agency_name, sender_name, agency_tagline, cities, categories, daily_email_cap })
+      });
+      const data = await res.json();
+      if (data.status === 'started') {
+        pollAutoPilot();
+      } else {
+        alert(data.message);
+      }
+    }
+
+    async function stopAutoPilot() {
+      await fetch('/api/autopilot/stop', { method: 'POST' });
+    }
+
+    async function pollAutoPilot() {
+      const res = await fetch('/api/autopilot/status');
+      const st = await res.json();
+
+      document.getElementById('apTaskText').innerText = st.current_task;
+      document.getElementById('apStatLeads').innerText = st.leads_found_session;
+      document.getElementById('apStatSent').innerText = st.emails_sent_session;
+      document.getElementById('apStatReplies').innerText = st.replies_handled_session;
+
+      if (st.cloud_db) {
+        const badge = document.getElementById('dbModeBadge');
+        badge.innerText = st.cloud_db === 'PostgreSQL' ? 'Cloud PostgreSQL' : 'Local SQLite';
+        badge.className = st.cloud_db === 'PostgreSQL'
+          ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
+          : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+      }
+
+      if (st.logs && st.logs.length) {
+        document.getElementById('apLogBox').innerHTML = st.logs.map(l => `<div>${l}</div>`).join('');
+      }
+
+      if (st.running) {
+        document.getElementById('startApBtn').classList.add('hidden');
+        document.getElementById('stopApBtn').classList.remove('hidden');
+        document.getElementById('apPulse').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping';
+        loadLeads();
+      } else {
+        document.getElementById('startApBtn').classList.remove('hidden');
+        document.getElementById('stopApBtn').classList.add('hidden');
+        document.getElementById('apPulse').className = 'w-2.5 h-2.5 rounded-full bg-stone-400';
+      }
+    }
+
+    function startProjectForLead(id) {
+      const lead = allLeads.find(l => l.id === id);
+      if (!lead) return;
+      resetBuilder();
+      setBuildMode('website');
+      document.getElementById('buildPrompt').value =
+        `${lead.city} ke '${lead.business_name}' (${lead.category}) ke liye ek high-converting, modern business website banao. Hero section, services/packages with INR ₹ prices, customer reviews, WhatsApp quick-chat button, aur working Web3Forms appointment/inquiry form add karo.`;
+      switchMainTab('builder');
+    }
+
+    async function loadLeads() {
+      const res = await fetch('/api/leads');
+      allLeads = await res.json();
+
+      const repliedCount = allLeads.filter(l => l.status === 'Replied' || l.client_reply).length;
+      document.getElementById('kpiTotal').innerText = allLeads.length;
+      document.getElementById('kpiSent').innerText = allLeads.filter(l => l.status === 'Emailed' || l.status === 'Replied').length;
+      document.getElementById('kpiReplied').innerText = repliedCount;
+      document.getElementById('kpiWon').innerText = allLeads.filter(l => l.status === 'Deal Won').length;
+
+      const badge = document.getElementById('navReplyBadge');
+      if (repliedCount > 0) {
+        badge.classList.remove('hidden');
+        badge.innerText = repliedCount;
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const qSel = document.getElementById('qLeadSelect');
+      const prevVal = qSel.value;
+      qSel.innerHTML = '<option value="">-- Select a Client or Type Manually Below --</option>' +
+        allLeads.map(l => `<option value="${l.id}">${l.business_name} (${l.city}) - ${l.email || 'No Email'}</option>`).join('');
+      qSel.value = prevVal;
+
+      const tbody = document.getElementById('leadsTableBody');
+      if (!allLeads.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-stone-400">Abhi koi lead nahi hai. Upar Start Auto-Pilot dabayein!</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = allLeads.map(l => `
+        <tr class="hover:bg-amber-50/40">
+          <td class="py-3 px-4">
+            <div class="font-semibold text-stone-900">${l.business_name}</div>
+            <div class="text-[11px] text-stone-500">${l.category} • ${l.city}</div>
+          </td>
+          <td class="py-3 px-4 font-medium ${l.email ? 'text-emerald-700' : 'text-stone-400'}">${l.email || 'No Email'}</td>
+          <td class="py-3 px-4">
+            <select onchange="changeStatus(${l.id}, this.value)" class="px-2 py-1 rounded-lg border border-stone-300 bg-white text-xs font-semibold">
+              <option value="New" ${l.status === 'New' ? 'selected' : ''}>New</option>
+              <option value="Emailed" ${l.status === 'Emailed' ? 'selected' : ''}>Emailed</option>
+              <option value="Replied" ${l.status === 'Replied' ? 'selected' : ''}>Replied</option>
+              <option value="Deal Won" ${l.status === 'Deal Won' ? 'selected' : ''}>Deal Won</option>
+            </select>
+          </td>
+          <td class="py-3 px-4">
+            ${(l.email_body || l.ai_reply || l.client_reply)
+              ? `<button onclick="openLeadInMailCenter(${l.id})" class="px-2.5 py-1 rounded-lg bg-violet-100 text-violet-800 font-semibold hover:bg-violet-200">Mail Center →</button>`
+              : `<span class="text-stone-400">-</span>`}
+          </td>
+          <td class="py-3 px-4 text-right space-x-1.5">
+            <button onclick="openQuoteForLead(${l.id})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Quote PDF</button>
+            <button onclick="startProjectForLead(${l.id})" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold">Build →</button>
+            <button onclick="deleteLead(${l.id})" class="text-rose-600 hover:underline font-semibold ml-1">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+
+      if (!document.getElementById('viewMails').classList.contains('hidden')) {
+        renderMailDashboard();
+      }
+    }
+
+    async function findLeads() {
+      const category = document.getElementById('catInput').value.trim();
+      const city = document.getElementById('cityInput').value.trim();
+      if (!category || !city) return alert('Category aur City dalein!');
+      const res = await fetch('/api/find-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category, city, limit: 8 })
+      });
+      const data = await res.json();
+      alert(data.status === 'success' ? `${data.added} nayi unique leads mili!` : data.message);
+      loadLeads();
+    }
+
+    async function checkAndAutoReply(silent = false) {
+      const gemini_key = localStorage.getItem('gemini_key');
+      const sender_email = localStorage.getItem('sender_email');
+      const app_password = localStorage.getItem('app_password');
+      const agency_name = localStorage.getItem('agency_name') || 'CraftGrid Studio';
+      const sender_name = localStorage.getItem('sender_name') || 'Divyanshu';
+      const agency_tagline = localStorage.getItem('agency_tagline') || 'Websites & Custom Business Software (India)';
+
+      if (!gemini_key || !sender_email || !app_password) {
+        if (!silent) {
+          toggleSettings();
+          alert('Pehle Company & API Setup mein credentials dalein!');
+        }
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/check-and-auto-reply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ gemini_key, sender_email, app_password, agency_name, sender_name, agency_tagline })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          if (data.processed > 0) await loadLeads();
+          if (!silent) {
+            alert(data.processed > 0
+              ? `Success! ${data.processed} client reply ka jawab bhej diya gaya!`
+              : 'Abhi koi naya unread client reply nahi mila.');
+          }
+        } else if (!silent) {
+          alert('Error: ' + data.message);
+        }
+      } catch (err) {
+        if (!silent) alert('Error: ' + err.message);
+      }
+    }
+
+    async function changeStatus(id, status) {
+      await fetch(`/api/leads/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      loadLeads();
+    }
+
+    async function addManualLead() {
+      const business_name = document.getElementById('mName').value.trim();
+      const email = document.getElementById('mEmail').value.trim();
+      if (!business_name) return alert('Business name dalein!');
+      const res = await fetch('/api/add-lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ business_name, category: 'Local Business', city: 'Jaipur', email })
+      });
+      const data = await res.json();
+      if (data.status !== 'success') return alert(data.message);
+      document.getElementById('mName').value = '';
+      document.getElementById('mEmail').value = '';
+      loadLeads();
+    }
+
+    async function sendSingleTestMail() {
+      const gemini_key = localStorage.getItem('gemini_key');
+      const sender_email = localStorage.getItem('sender_email');
+      const app_password = localStorage.getItem('app_password');
+      const agency_name = localStorage.getItem('agency_name') || 'CraftGrid Studio';
+      const sender_name = localStorage.getItem('sender_name') || 'Divyanshu';
+      const agency_tagline = localStorage.getItem('agency_tagline') || 'Websites & Custom Business Software (India)';
+
+      if (!gemini_key || !sender_email || !app_password) {
+        toggleSettings();
+        return alert('Pehle Company & API Setup mein credentials dalein!');
+      }
+
+      const btn = document.getElementById('testMailBtn');
+      btn.disabled = true;
+      btn.innerText = 'Sending...';
+      try {
+        const res = await fetch('/api/run-outreach', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ gemini_key, sender_email, app_password, agency_name, sender_name, agency_tagline, max_emails: 1 })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          alert(data.errors && data.errors.length ? 'Failed: ' + data.errors.join(' | ') : `Success! ${data.sent} email bhej diya gaya.`);
+          loadLeads();
+        } else {
+          alert('Error: ' + data.message);
+        }
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Send 1 Email Now';
+      }
+    }
+
+    async function deleteLead(id) {
+      await fetch(`/api/leads/${id}`, { method: 'DELETE' });
+      loadLeads();
+    }
+
+    function setBuildMode(m) {
+      buildMode = m;
+      const map = { website: 'bModeWebsite', crm: 'bModeCrm', fullstack: 'bModeFullstack' };
+      Object.keys(map).forEach(k => {
+        document.getElementById(map[k]).className = (k === m)
+          ? 'py-2 px-2 rounded-xl text-[11px] font-bold border-2 border-amber-500 bg-amber-50 text-amber-900'
+          : 'py-2 px-2 rounded-xl text-[11px] font-bold border border-stone-200 bg-stone-50 text-stone-600';
+      });
+    }
+
+    function switchSubTab(t) {
+      const isPrev = t === 'preview';
+      document.getElementById('previewPane').classList.toggle('hidden', !isPrev);
+      document.getElementById('codePane').classList.toggle('hidden', isPrev);
+      document.getElementById('subTabPreview').className = isPrev ? 'px-3 py-1 rounded-md text-xs font-bold bg-white text-stone-900 shadow-xs' : 'px-3 py-1 rounded-md text-xs font-bold text-stone-600';
+      document.getElementById('subTabCode').className = !isPrev ? 'px-3 py-1 rounded-md text-xs font-bold bg-white text-stone-900 shadow-xs' : 'px-3 py-1 rounded-md text-xs font-bold text-stone-600';
+    }
+
+    function resetBuilder() {
+      generatedHtml = '';
+      document.getElementById('buildPrompt').value = '';
+      document.getElementById('codeViewer').value = '';
+      document.getElementById('editModeTag').classList.add('hidden');
+      document.getElementById('liveFrame').srcdoc = "<div style='font-family:sans-serif;display:flex;height:85vh;align-items:center;justify-content:center;color:#78716c;'><h2>CraftGrid Project Studio Ready</h2></div>";
+    }
+
+    async function buildProject() {
+      const gemini_key = localStorage.getItem('gemini_key');
+      const prompt = document.getElementById('buildPrompt').value.trim();
+      if (!gemini_key) { toggleSettings(); return alert('Pehle Gemini API Key dalein!'); }
+      if (!prompt) return alert('Pehle project requirement likhein!');
+
+      const btn = document.getElementById('buildBtn');
+      const status = document.getElementById('buildStatus');
+      btn.disabled = true;
+      btn.innerText = 'AI Building...';
+      status.innerText = 'Complete code generate ho raha hai (15-30 sec)...';
+
+      try {
+        const res = await fetch('/api/generate-project', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gemini_key,
+            mode: buildMode,
+            prompt,
+            existing_code: generatedHtml,
+            supa_url: localStorage.getItem('supa_url') || 'YOUR_SUPABASE_URL',
+            supa_key: localStorage.getItem('supa_key') || 'YOUR_SUPABASE_ANON_KEY',
+            web3_key: localStorage.getItem('web3_key') || 'YOUR_WEB3FORMS_ACCESS_KEY'
+          })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          generatedHtml = data.html;
+          document.getElementById('liveFrame').srcdoc = generatedHtml;
+          document.getElementById('codeViewer').value = generatedHtml;
+          document.getElementById('editModeTag').classList.remove('hidden');
+          document.getElementById('buildPrompt').value = '';
+          status.innerText = 'Ready! Live Preview check karein ya index.html download karein.';
+        } else {
+          status.innerText = 'Error: ' + data.message;
+        }
+      } catch (err) {
+        status.innerText = 'Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Generate Project';
+      }
+    }
+
+    function copyBuiltCode() {
+      if (!generatedHtml) return alert('Pehle project generate karein!');
+      navigator.clipboard.writeText(generatedHtml);
+      alert('Code copy ho gaya!');
+    }
+
+    function downloadBuiltHTML() {
+      if (!generatedHtml) return alert('Pehle project generate karein!');
+      const blob = new Blob([generatedHtml], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'index.html';
+      a.click();
+    }
+
+    window.onload = async () => {
+      renderChips('cityList', 'cityBox', DEFAULT_CITIES);
+      renderChips('catList', 'catBox', DEFAULT_CATS);
+      await loadSettings();
+      await loadLeads();
+      pollAutoPilot();
+      apTimer = setInterval(pollAutoPilot, 4000);
+      setInterval(() => checkAndAutoReply(true), 45000);
+    };
+  </script>
+</body>
+</html>

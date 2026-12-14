@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+pydantic
+requests
+duckduckgo-search
+xhtml2pdf
+psycopg2-binary
