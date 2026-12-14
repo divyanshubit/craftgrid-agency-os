@@ -24,145 +24,595 @@ from pydantic import BaseModel
 import requests
 from duckduckgo_search import DDGS
 from fpdf import FPDF
+
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+USE_POSTGRES = DATABASE_URL.startswith("postgres://") or DATABASE_URL.startswith("postgresql://")
+
+if USE_POSTGRES:
+    import psycopg2
+    import psycopg2.extras
+
+app = FastAPI()
+DB_NAME = "agency.db"
+INBOX_LOCK = threading.Lock()
+OUTREACH_LOCK = threading.Lock()
+
+AUTOPILOT_STATE = {
+    "running": False,
+    "stop_requested": False,
+    "current_task": "Idle (24/7 Cloud Sync Active)",
+    "leads_found_session": 0,
+    "emails_sent_session": 0,
+    "replies_handled_session": 0,
+    "logs": []
+}
+
+def log_autopilot(msg: str):
+    ts = datetime.now().strftime("%H:%M:%S")
+    entry = f"[{ts}] {msg}"
+    AUTOPILOT_STATE["logs"].insert(0, entry)
+    AUTOPILOT_STATE["logs"] = AUTOPILOT_STATE["logs"][:40]
+
+def get_db_conn():
+    if USE_POSTGRES:
+        url = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+        return psycopg2.connect(url)
+    conn = sqlite3.connect(DB_NAME)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def db_fetchall(query: str, params: tuple = ()):
+    conn = get_db_conn()
+    try:
+        if USE_POSTGRES:
+            q = query.replace("?", "%s")
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                cur.execute(q, params)
+                return [dict(r) for r in cur.fetchall()]
+        else:
+            c = conn.cursor()
+            c.execute(query, params)
+            return [dict(r) for r in c.fetchall()]
+    finally:
+        conn.close()
+
+def db_fetchone(query: str, params: tuple = ()):
+    rows = db_fetchall(query, params)
+    return rows[0] if rows else None
+
+def db_execute(query: str, params: tuple = ()):
+    conn = get_db_conn()
+    try:
+        if USE_POSTGRES:
+            q = query.replace("?", "%s")
+            with conn.cursor() as cur:
+                cur.execute(q, params)
+        else:
+            c = conn.cursor()
+            c.execute(query, params)
+        conn.commit()
+    finally:
+        conn.close()
+
+def init_db():
+    conn = get_db_conn()
+    try:
+        if USE_POSTGRES:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS leads (
+                        id SERIAL PRIMARY KEY,
+                        business_name TEXT,
+                        category TEXT,
+                        city TEXT,
+                        website TEXT,
+                        email TEXT,
+                        phone TEXT,
+                        status TEXT DEFAULT 'New',
+                        email_subject TEXT DEFAULT '',
+                        email_body TEXT DEFAULT '',
+                        client_reply TEXT DEFAULT '',
+                        ai_reply TEXT DEFAULT '',
+                        short_summary TEXT DEFAULT ''
+                    )
+                """)
+                cur.execute("CREATE TABLE IF NOT EXISTS processed_emails (message_id TEXT PRIMARY KEY)")
+                cur.execute("CREATE TABLE IF NOT EXISTS agency_config (id INTEGER PRIMARY KEY, config_json TEXT DEFAULT '{}')")
+                cur.execute("INSERT INTO agency_config (id, config_json) VALUES (1, '{}') ON CONFLICT (id) DO NOTHING")
+        else:
+            c = conn.cursor()
+            c.execute("""
+                CREATE TABLE IF NOT EXISTS leads (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    business_name TEXT,
+                    category TEXT,
+                    city TEXT,
+                    website TEXT,
+                    email TEXT,
+                    phone TEXT,
+                    status TEXT DEFAULT 'New',
+                    email_subject TEXT DEFAULT '',
+                    email_body TEXT DEFAULT '',
+                    client_reply TEXT DEFAULT '',
+                    ai_reply TEXT DEFAULT '',
+                    short_summary TEXT DEFAULT ''
+                )
+            """)
+            c.execute("CREATE TABLE IF NOT EXISTS processed_emails (message_id TEXT PRIMARY KEY)")
+            c.execute("CREATE TABLE IF NOT EXISTS agency_config (id INTEGER PRIMARY KEY, config_json TEXT DEFAULT '{}')")
+            c.execute("INSERT OR IGNORE INTO agency_config (id, config_json) VALUES (1, '{}')")
+        conn.commit()
+    finally:
+        conn.close()
+
+init_db()
+
+def get_saved_cloud_config() -> dict:
+    row = db_fetchone("SELECT config_json FROM agency_config WHERE id = 1")
+    if not row:
+        return {}
+    try:
+        return json.loads(row.get("config_json") or "{}")
+    except Exception:
+        return {}
+
+def save_cloud_config(cfg: dict):
+    db_execute("UPDATE agency_config SET config_json = ? WHERE id = 1", (json.dumps(cfg),))
+
+class SearchQuery(BaseModel):
+    category: str
+    city: str
+    limit: int = 8
+
+class ManualLead(BaseModel):
+    business_name: str
+    category: str
+    city: str
+    website: str = "No Website"
+    email: str = ""
+    phone: str = ""
+
+class OutreachRequest(BaseModel):
+    gemini_key: str
+    sender_email: str
+    app_password: str
+    agency_name: str = "CraftGrid Studio"
+    sender_name: str = "Divyanshu"
+    agency_tagline: str = "Websites & Custom Business Software (India)"
+    max_emails: int = 5
+
+class InboxSyncRequest(BaseModel):
+    gemini_key: str
+    sender_email: str
+    app_password: str
+    agency_name: str = "CraftGrid Studio"
+    sender_name: str = "Divyanshu"
+    agency_tagline: str = "Websites & Custom Business Software (India)"
+
+class AutoPilotStartRequest(BaseModel):
+    gemini_key: str
+    sender_email: str
+    app_password: str
+    agency_name: str = "CraftGrid Studio"
+    sender_name: str = "Divyanshu"
+    agency_tagline: str = "Websites & Custom Business Software (India)"
+    cities: list[str]
+    categories: list[str]
+    daily_email_cap: int = 10
+    delay_seconds: int = 55
+
+class StatusUpdate(BaseModel):
+    status: str
+
+class ProjectBuildRequest(BaseModel):
+    gemini_key: str
+    mode: str
+    prompt: str
+    existing_code: str = ""
+    supa_url: str = "YOUR_SUPABASE_URL"
+    supa_key: str = "YOUR_SUPABASE_ANON_KEY"
+    web3_key: str = "YOUR_WEB3FORMS_ACCESS_KEY"
+
+class DirectReplyRequest(BaseModel):
+    gemini_key: str = ""
+    sender_email: str
+    app_password: str
+    agency_name: str = "CraftGrid Studio"
+    sender_name: str = "Divyanshu"
+    agency_tagline: str = "Websites & Custom Business Software (India)"
+    message: str
+
+class QuoteInvoiceRequest(BaseModel):
+    agency_name: str = "CraftGrid Studio"
+    sender_name: str = "Divyanshu"
+    agency_tagline: str = "Websites & Custom Business Software (India)"
+    sender_email: str = ""
+    app_password: str = ""
+    upi_id: str = ""
+    payment_link: str = ""
+    client_business: str
+    client_city: str = "India"
+    client_email: str = ""
+    package_name: str
+    deliverables: str
+    total_amount: int
+    advance_amount: int
+    delivery_days: str = "2-3 Working Days"
+    send_email: bool = False
+
+class CloudSettingsPayload(BaseModel):
+    gemini_key: str = ""
+    sender_name: str = "Divyanshu"
+    agency_name: str = "CraftGrid Studio"
+    agency_tagline: str = "Websites & Custom Business Software (India)"
+    upi_id: str = ""
+    payment_link: str = ""
+    sender_email: str = ""
+    app_password: str = ""
+    web3_key: str = ""
+    supa_url: str = ""
+    supa_key: str = ""
+
+def decode_mime_words(s):
+    if not s:
+        return ""
+    decoded_fragments = decode_header(s)
+    result = ""
+    for fragment, encoding in decoded_fragments:
+        if isinstance(fragment, bytes):
+            result += fragment.decode(encoding or "utf-8", errors="ignore")
+        else:
+            result += str(fragment)
+    return result
+
+def extract_contacts_from_url(url: str):
+    email_found = ""
+    phone = ""
+    try:
+        headers = {"User-Agent": "Mozilla/5.0"}
+        res = requests.get(url, headers=headers, timeout=5)
+        text = res.text
+        emails = re.findall(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", text)
+        clean_emails = [
+            e for e in emails
+            if not any(x in e.lower() for x in ["sentry", "example", "wix", "png", "jpg", "domain", "schema", "bootstrap", "jquery", "noreply", "no-reply", "support@"])
+        ]
+        if clean_emails:
+            email_found = clean_emails[0]
+        phones = re.findall(r"(?:\+91[\-\s]?)?[6-9]\d{9}", text)
+        if phones:
+            phone = phones[0]
+    except Exception:
+        pass
+    return email_found, phone
+
+def is_garbage_title(title: str) -> bool:
+    bad_phrases = [
+        "top 10", "top 5", "top 20", "best ", "list of", "directory", "yellow pages",
+        "near me", "reviews", "rating", "price list", "jobs", "vacancy", "careers",
+        "wikipedia", "justdial", "sulekha", "indiamart", "practo", "urbanclap", "urban company",
+        "linkedin", "youtube", "quora", "reddit", "pinterest", "amazon", "flipkart",
+        "instagram photos and videos", "log in", "sign up", "posts", "reels"
+    ]
+    t = title.lower().strip()
+    if len(t) < 4 or len(t) > 55:
+        return True
+    if any(p in t for p in bad_phrases):
+        return True
+    if re.match(r"^\d+\s+", t):
+        return True
+    return False
+
+def scrape_and_save_leads(category: str, city: str, limit: int = 8) -> int:
+    queries = [
+        f'site:instagram.com "{category}" "{city}" "@gmail.com"',
+        f'site:facebook.com "{category}" "{city}" "@gmail.com"',
+        f'"{category}" "{city}" "gmail.com" -site:justdial.com -site:indiamart.com -site:sulekha.com -site:practo.com'
+    ]
+    added = 0
+    seen_emails_in_run = set()
+
+    with DDGS() as ddgs:
+        for q_str in queries:
+            if added >= limit:
+                break
+            try:
+                results = list(ddgs.text(q_str, max_results=12))
+            except Exception:
+                continue
+
+            for r in results:
+                if added >= limit:
+                    break
+
+                raw_title = r.get("title", "")
+                link = r.get("href", "")
+                snippet = r.get("body", "")
+
+                clean_title = raw_title.split("•")[0].split("(")[0].split("-")[0].split("|")[0].strip()
+                clean_title = re.sub(r"@[\w\.]+", "", clean_title).strip()[:55]
+
+                if is_garbage_title(clean_title):
+                    continue
+
+                combined_text = f"{raw_title} {snippet}"
+                emails = re.findall(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", combined_text)
+                email_found = ""
+
+                for e in emails:
+                    e_low = e.lower().strip().rstrip(".")
+                    if any(x in e_low for x in ["sentry", "example", "wix", "png", "jpg", "domain", "noreply", "no-reply", "support@", "admin@instagram", "facebook.com"]):
+                        continue
+                    email_found = e_low
+                    break
+
+                is_social_or_dir = any(d in link.lower() for d in ["instagram.com", "facebook.com", "google.com/maps", "business.site"])
+
+                page_phone = ""
+                if not email_found and link and not is_social_or_dir:
+                    page_email, page_phone = extract_contacts_from_url(link)
+                    if page_email:
+                        email_found = page_email.lower().strip()
+
+                if not email_found or email_found in seen_emails_in_run:
+                    continue
+
+                phones = re.findall(r"(?:\+91[\-\s]?)?[6-9]\d{9}", combined_text)
+                phone = phones[0] if phones else page_phone
+
+                if db_fetchone("SELECT id FROM leads WHERE LOWER(email) = ?", (email_found,)):
+                    continue
+                if db_fetchone("SELECT id FROM leads WHERE LOWER(business_name) = ? AND LOWER(city) = ?", (clean_title.lower(), city.lower())):
+                    continue
+
+                website_val = "No Website (New Social/Maps Biz)" if is_social_or_dir else (link if link else "No Website")
+
+                db_execute(
+                    "INSERT INTO leads (business_name, category, city, website, email, phone) VALUES (?, ?, ?, ?, ?, ?)",
+                    (clean_title, category, city, website_val, email_found, phone)
+                )
+                seen_emails_in_run.add(email_found)
+                added += 1
+
+    return added
+
+def call_gemini(api_key: str, prompt: str, system_inst: str = "", timeout: int = 45, json_mode: bool = False):
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
+    payload = {"contents": [{"parts": [{"text": prompt}]}]}
+    if system_inst:
+        payload["systemInstruction"] = {"parts": [{"text": system_inst}]}
+    if json_mode:
+        payload["generationConfig"] = {"responseMimeType": "application/json"}
+
+    res = requests.post(url, headers={"Content-Type": "application/json"}, json=payload, timeout=timeout)
+    data = res.json()
+    if "error" in data:
+        raise Exception(data["error"].get("message", "Gemini API Error"))
+    return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+def generate_cold_email_with_gemini(api_key: str, lead: dict, agency_name: str, sender_name: str):
+    has_site = lead["website"] and lead["website"].startswith("http")
+    site_context = (
+        "checked your current site online and noticed a few mobile layout and inquiry-flow improvements that could help convert more visitors"
+        if has_site
+        else f"saw your {lead['category']} page in {lead['city']} and noticed {lead['business_name']} doesn't have a dedicated booking website yet"
+    )
+
+    angles = [
+        "Focus on how a fast mobile website with direct WhatsApp inquiry helps new local customers reach them easily.",
+        "Focus on building instant trust with local customers searching online in their city.",
+        "Focus on turning local Google & social searches into direct phone calls and appointment inquiries."
+    ]
+    chosen_angle = random.choice(angles)
+
+    prompt = f"""
+You are {sender_name}, Founder of '{agency_name}' in India.
+Write a plain-text, natural, 1-to-1 cold email to '{lead['business_name']}' ({lead['category']} in {lead['city']}).
+Context: You {site_context}.
+Angle: {chosen_angle}
+
+PRIMARY INBOX & DELIVERABILITY RULES:
+- Write like a real person sending an individual email—calm, polite, conversational, and respectful.
+- DO NOT include ANY URLs, links, or website addresses in the subject or body.
+- DO NOT use currency symbols like ₹ or $ (write "5,999 INR" instead of "₹5,999").
+- NEVER use spam-trigger words: "free", "guarantee", "guaranteed", "discount", "limited time", "act now", "click here", "buy", "offer", "100%", "unlock", "skyrocket", "elevate", "cutting-edge", "delve".
+- Keep length strictly between 60 to 80 words.
+- Clearly mention:
+  1) How a clean website with direct WhatsApp & inquiry booking helps {lead['business_name']}.
+  2) Transparent starter pricing around 5,999 INR (and full business site at 9,999 INR), ready in 2 to 3 days with no hidden charges.
+- End with a gentle, low-pressure question asking if they'd like a quick breakdown of what's included.
+- Do NOT write any signature (the system attaches it automatically).
+- Subject line must look like a normal personal email (4 to 7 words, no exclamation marks, no pipes |).
+- Return ONLY valid JSON with keys "subject" and "body".
+"""
+    raw = call_gemini(api_key, prompt, json_mode=True)
+    parsed = json.loads(raw)
+    subj = re.sub(r"https?://\S+", "", parsed["subject"]).strip()
+    body = re.sub(r"https?://\S+", "", parsed["body"]).strip()
+    return subj, body
+
+def send_gmail_smtp(
+    sender_email: str,
+    app_password: str,
+    to_email: str,
+    subject: str,
+    body: str,
+    agency_name: str = "CraftGrid Studio",
+    sender_name: str = "Divyanshu",
+    agency_tagline: str = "Websites & Custom Business Software (India)",
+    include_optout: bool = True,
+    attachment_name: str = "",
+    attachment_bytes: bytes = None
+):
+    msg = MIMEMultipart()
+    display_from = f"{sender_name} - {agency_name}" if sender_name else agency_name
+    domain = sender_email.split("@")[-1] if "@" in sender_email else "gmail.com"
+
+    msg["From"] = formataddr((display_from, sender_email))
+    msg["Reply-To"] = sender_email
+    msg["To"] = to_email
+    msg["Subject"] = subject
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=domain)
+
+    clean_body = body.strip()
+    optout_line = "\n\nIf this isn't relevant right now, just let me know and I won't follow up." if include_optout else ""
+    signature = f"\n\n--\n{sender_name}\nFounder, {agency_name}\n{agency_tagline}{optout_line}"
+
+    if agency_name.lower() not in clean_body[-160:].lower():
+        clean_body = clean_body + signature
+
+    msg.attach(MIMEText(clean_body, "plain", "utf-8"))
+
+    if attachment_name and attachment_bytes:
+        part = MIMEBase("application", "pdf")
+        part.set_payload(attachment_bytes)
+        encoders.encode_base64(part)
+        part.add_header("Content-Disposition", f'attachment; filename="{attachment_name}"')
+        msg.attach(part)
+
+    clean_pass = app_password.replace(" ", "")
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+        server.login(sender_email, clean_pass)
+        server.sendmail(sender_email, to_email, msg.as_string())
+
+    return clean_body
+
+def safe_pdf_text(val: str) -> str:
+    return (val or "").encode("latin-1", "replace").decode("latin-1")
+
 def build_quote_invoice_pdf_bytes(req: QuoteInvoiceRequest) -> bytes:
     inv_no = f"CG-{datetime.now().strftime('%y%m%d-%H%M')}"
     issue_date = datetime.now().strftime("%d %b %Y")
     valid_till = (datetime.now() + timedelta(days=7)).strftime("%d %b %Y")
     balance_amount = max(0, req.total_amount - req.advance_amount)
 
-    qr_html = ""
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_auto_page_break(auto=True, margin=15)
+
+    pdf.set_fill_color(28, 25, 23)
+    pdf.rect(10, 10, 190, 34, "F")
+    pdf.set_xy(15, 14)
+    pdf.set_text_color(245, 158, 11)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(120, 5, "PROJECT QUOTATION & ADVANCE INVOICE", ln=True)
+
+    pdf.set_x(15)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(120, 8, safe_pdf_text(req.agency_name), ln=True)
+
+    pdf.set_x(15)
+    pdf.set_text_color(214, 211, 209)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(120, 5, safe_pdf_text(f"{req.agency_tagline} | Founder: {req.sender_name}"), ln=False)
+
+    pdf.set_xy(140, 15)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(55, 5, f"Quote #: {inv_no}", align="R", ln=True)
+    pdf.set_x(140)
+    pdf.cell(55, 5, f"Date: {issue_date}", align="R", ln=True)
+    pdf.set_x(140)
+    pdf.cell(55, 5, f"Valid Till: {valid_till}", align="R", ln=True)
+
+    pdf.set_xy(10, 52)
+    pdf.set_text_color(120, 113, 108)
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.cell(100, 5, "PREPARED FOR (CLIENT)", ln=False)
+    pdf.cell(90, 5, "ESTIMATED DELIVERY", align="R", ln=True)
+
+    pdf.set_text_color(28, 25, 23)
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.cell(100, 6, safe_pdf_text(req.client_business), ln=False)
+    pdf.set_text_color(5, 150, 105)
+    pdf.cell(90, 6, safe_pdf_text(req.delivery_days), align="R", ln=True)
+
+    pdf.set_text_color(87, 83, 78)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(100, 5, safe_pdf_text(f"Location: {req.client_city} | Email: {req.client_email or '-'}"), ln=True)
+
+    pdf.ln(6)
+    pdf.set_fill_color(254, 243, 199)
+    pdf.set_text_color(120, 53, 15)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(140, 8, "  Selected Package & Scope", border=1, fill=True)
+    pdf.cell(50, 8, "Amount (INR)  ", border=1, align="R", fill=True, ln=True)
+
+    pdf.set_text_color(28, 25, 23)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(140, 7, safe_pdf_text(f"  {req.package_name}"), border="LR")
+    pdf.cell(50, 7, f"Rs. {req.total_amount:,}  ", border="LR", align="R", ln=True)
+
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_text_color(68, 64, 60)
+    for line in req.deliverables.splitlines():
+        if line.strip():
+            pdf.cell(140, 6, safe_pdf_text(f"    - {line.strip()[:78]}"), border="LR")
+            pdf.cell(50, 6, "", border="LR", ln=True)
+
+    pdf.set_text_color(28, 25, 23)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(140, 8, "  Total Project Value", border=1)
+    pdf.cell(50, 8, f"Rs. {req.total_amount:,}  ", border=1, align="R", ln=True)
+
+    pdf.set_fill_color(236, 253, 245)
+    pdf.set_text_color(6, 95, 70)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(140, 9, "  Advance Payable Now (To Start Work)", border=1, fill=True)
+    pdf.cell(50, 9, f"Rs. {req.advance_amount:,}  ", border=1, align="R", fill=True, ln=True)
+
+    pdf.set_text_color(87, 83, 78)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(140, 8, "  Balance Payable Upon Live Demo & Handover", border=1)
+    pdf.cell(50, 8, f"Rs. {balance_amount:,}  ", border=1, align="R", ln=True)
+
+    pdf.ln(8)
+    box_y = pdf.get_y()
+    pdf.set_fill_color(240, 253, 244)
+    pdf.set_draw_color(187, 247, 208)
+    pdf.rect(10, box_y, 190, 44, "DF")
+
+    pdf.set_xy(15, box_y + 4)
+    pdf.set_text_color(6, 95, 70)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(130, 5, "INSTANT ADVANCE PAYMENT (PHONEPE / GPAY / UPI)", ln=True)
+
+    pdf.set_x(15)
+    pdf.set_text_color(28, 25, 23)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(130, 6, f"Scan the QR code or pay Rs. {req.advance_amount:,} directly via UPI:", ln=True)
+
+    pdf.set_x(15)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_text_color(180, 83, 9)
+    upi_display = f"UPI ID: {req.upi_id.strip()}" if req.upi_id.strip() else "UPI ID: (Set your UPI ID in Company Setup)"
+    pdf.cell(130, 6, safe_pdf_text(upi_display), ln=True)
+
+    if req.payment_link.strip():
+        pdf.set_x(15)
+        pdf.set_font("Helvetica", "", 8)
+        pdf.set_text_color(5, 150, 105)
+        pdf.cell(130, 5, safe_pdf_text(f"Payment Link: {req.payment_link.strip()}"), ln=True)
+
+    pdf.set_x(15)
+    pdf.set_font("Helvetica", "", 8)
+    pdf.set_text_color(87, 83, 78)
+    pdf.cell(130, 5, "Reply with payment screenshot after paying to kickoff project immediately.", ln=True)
+
     if req.upi_id.strip():
         upi_uri = f"upi://pay?pa={req.upi_id.strip()}&pn={requests.utils.quote(req.agency_name)}&am={req.advance_amount}&cu=INR"
-        qr_api = f"https://api.qrserver.com/v1/create-qr-code/?size=130x130&data={requests.utils.quote(upi_uri)}"
+        qr_api = f"https://api.qrserver.com/v1/create-qr-code/?size=140x140&data={requests.utils.quote(upi_uri)}"
         try:
             qr_res = requests.get(qr_api, timeout=6)
             if qr_res.status_code == 200:
-                b64_qr = base64.b64encode(qr_res.content).decode("utf-8")
-                qr_html = f'<img src="data:image/png;base64,{b64_qr}" width="115" height="115" style="border:1px solid #d6d3d1; padding:4px; background:#ffffff;" />'
+                qr_stream = io.BytesIO(qr_res.content)
+                pdf.image(qr_stream, x=158, y=box_y + 4, w=36, h=36)
         except Exception:
-            qr_html = ""
+            pass
 
-    deliverable_items = "".join(
-        f"<tr><td style='padding:6px 8px; border-bottom:1px solid #e7e5e4; font-size:11px;'>• {html.escape(line.strip())}</td></tr>"
-        for line in req.deliverables.splitlines() if line.strip()
-    )
-
-    pay_link_row = (
-        f"<p style='margin:6px 0 0 0; font-size:11px;'><strong>Online Payment Link:</strong> <a href='{html.escape(req.payment_link)}' style='color:#059669;'>{html.escape(req.payment_link)}</a></p>"
-        if req.payment_link.strip() else ""
-    )
-
-    upi_row = (
-        f"<p style='margin:4px 0; font-size:12px;'><strong>UPI ID:</strong> <span style='color:#b45309;'>{html.escape(req.upi_id)}</span></p>"
-        if req.upi_id.strip() else "<p style='margin:4px 0; font-size:11px; color:#78716c;'>UPI ID not set (add in Company Setup)</p>"
-    )
-
-    html_doc = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8" />
-      <style>
-        body {{ font-family: Helvetica, Arial, sans-serif; color: #1c1917; margin: 0; padding: 20px; }}
-        .header-box {{ background-color: #1c1917; color: #ffffff; padding: 18px 22px; }}
-        .badge {{ background-color: #d97706; color: #ffffff; padding: 3px 8px; font-size: 10px; font-weight: bold; }}
-        .section-title {{ font-size: 11px; font-weight: bold; color: #78716c; text-transform: uppercase; margin-bottom: 4px; }}
-        .summary-table {{ width: 100%; border-collapse: collapse; margin-top: 14px; }}
-        .summary-table th {{ background-color: #fef3c7; color: #78350f; text-align: left; padding: 8px 10px; font-size: 11px; border: 1px solid #fde68a; }}
-        .summary-table td {{ padding: 9px 10px; font-size: 11px; border: 1px solid #e7e5e4; }}
-        .pay-box {{ background-color: #f0fdf4; border: 1px solid #bbf7d0; padding: 14px; margin-top: 16px; }}
-      </style>
-    </head>
-    <body>
-      <table width="100%" cellpadding="0" cellspacing="0" class="header-box">
-        <tr>
-          <td>
-            <span class="badge">PROJECT QUOTATION & ADVANCE INVOICE</span>
-            <h1 style="margin:8px 0 2px 0; font-size:20px;">{html.escape(req.agency_name)}</h1>
-            <p style="margin:0; font-size:11px; color:#d6d3d1;">{html.escape(req.agency_tagline)} | Founder: {html.escape(req.sender_name)}</p>
-          </td>
-          <td align="right" valign="top" style="font-size:11px; color:#e7e5e4;">
-            <p style="margin:0;"><strong>Quote #:</strong> {inv_no}</p>
-            <p style="margin:3px 0;"><strong>Date:</strong> {issue_date}</p>
-            <p style="margin:0;"><strong>Valid Till:</strong> {valid_till}</p>
-          </td>
-        </tr>
-      </table>
-
-      <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;">
-        <tr>
-          <td width="55%" valign="top">
-            <div class="section-title">Prepared For (Client)</div>
-            <p style="margin:2px 0; font-size:14px; font-weight:bold;">{html.escape(req.client_business)}</p>
-            <p style="margin:2px 0; font-size:11px; color:#57534e;">Location: {html.escape(req.client_city)}</p>
-            <p style="margin:2px 0; font-size:11px; color:#57534e;">Email: {html.escape(req.client_email or '-')}</p>
-          </td>
-          <td width="45%" valign="top" align="right">
-            <div class="section-title">Estimated Delivery</div>
-            <p style="margin:2px 0; font-size:13px; font-weight:bold; color:#059669;">{html.escape(req.delivery_days)}</p>
-            <p style="margin:2px 0; font-size:10px; color:#78716c;">Starts immediately upon advance confirmation</p>
-          </td>
-        </tr>
-      </table>
-
-      <table class="summary-table">
-        <tr>
-          <th width="65%">Selected Package & Scope</th>
-          <th width="35%" style="text-align:right;">Amount (INR)</th>
-        </tr>
-        <tr>
-          <td>
-            <strong style="font-size:12px;">{html.escape(req.package_name)}</strong>
-            <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px;">
-              {deliverable_items}
-            </table>
-          </td>
-          <td valign="top" style="text-align:right; font-size:13px; font-weight:bold;">
-            Rs. {req.total_amount:,}
-          </td>
-        </tr>
-        <tr>
-          <td style="background-color:#fafaf9;"><strong>Total Project Value</strong></td>
-          <td style="background-color:#fafaf9; text-align:right; font-weight:bold;">Rs. {req.total_amount:,}</td>
-        </tr>
-        <tr>
-          <td style="background-color:#ecfdf5; color:#065f46;"><strong>Advance Payable Now (To Kickoff Work)</strong></td>
-          <td style="background-color:#ecfdf5; color:#065f46; text-align:right; font-size:13px; font-weight:bold;">Rs. {req.advance_amount:,}</td>
-        </tr>
-        <tr>
-          <td>Balance Payable Upon Live Demo & Handover</td>
-          <td style="text-align:right;">Rs. {balance_amount:,}</td>
-        </tr>
-      </table>
-
-      <div class="pay-box">
-        <table width="100%" cellpadding="0" cellspacing="0">
-          <tr>
-            <td valign="top">
-              <div class="section-title" style="color:#065f46;">Instant Advance Payment (UPI / Online)</div>
-              <p style="margin:4px 0; font-size:12px;">Scan the QR code using GPay, PhonePe, Paytm, or any UPI app to pay <strong>Rs. {req.advance_amount:,}</strong> advance.</p>
-              {upi_row}
-              {pay_link_row}
-              <p style="margin:8px 0 0 0; font-size:10px; color:#57534e;">Once paid, simply reply to our email with the payment screenshot to start work immediately.</p>
-            </td>
-            <td width="135" align="right" valign="middle">
-              {qr_html}
-            </td>
-          </tr>
-        </table>
-      </div>
-
-      <p style="margin-top:18px; font-size:10px; color:#78716c; text-align:center;">
-        Thank you for choosing {html.escape(req.agency_name)} ({html.escape(req.sender_email)}) • Transparent Pricing • Fast Delivery
-      </p>
-    </body>
-    </html>
-    """
-    pdf_buf = io.BytesIO()
-    pisa_status = pisa.CreatePDF(io.StringIO(html_doc), dest=pdf_buf)
-    if pisa_status.err:
-        raise Exception("Failed to generate Quote PDF")
-    return pdf_buf.getvalue()
+    return bytes(pdf.output())
 
 def extract_email_body(msg):
     plain_body = ""
@@ -538,19 +988,18 @@ def generate_project(req: ProjectBuildRequest):
         sys_prompt = (
             "You are an expert web designer & developer. Output ONLY a complete single-file HTML document using Tailwind CSS CDN and clean SVG icons. "
             f"Include a working contact/booking form integrated with Web3Forms API (https://api.web3forms.com/submit) using access_key '{req.web3_key}' with fetch() and toast confirmation. "
-            "Use warm, modern aesthetics and Indian context (INR ₹) where relevant. Return pure HTML only, no markdown fences."
+            "Use warm, modern aesthetics and Indian context (INR) where relevant. Return pure HTML only, no markdown fences."
         )
     elif req.mode == "crm":
         sys_prompt = (
             "You are a senior web app developer. Output ONLY a complete single-file functional CRM/Dashboard web app using HTML, Tailwind CSS CDN, and vanilla JS "
-            "with localStorage persistence (add, edit, delete, search/filter, multi-color KPI summary cards in ₹). Return pure HTML only, no markdown fences."
+            "with localStorage persistence (add, edit, delete, search/filter, multi-color KPI summary cards in INR). Return pure HTML only, no markdown fences."
         )
     else:
         sys_prompt = (
-            "You are a full-stack architect. Output ONLY a complete single-file HTML web application connected to Supabase Cloud Database via CDN "
-            "(<script src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'></script>). "
+            "You are a full-stack architect. Output ONLY a complete single-file HTML web application connected to Supabase Cloud Database via CDN. "
             f"Use SUPABASE_URL = '{req.supa_url}' and SUPABASE_ANON_KEY = '{req.supa_key}'. "
-            "At the very top of the HTML inside an HTML comment <!-- SQL SETUP: ... -->, provide the exact PostgreSQL CREATE TABLE and RLS policy SQL. "
+            "At the very top of the HTML inside an HTML comment, provide the exact PostgreSQL CREATE TABLE and RLS policy SQL. "
             "Implement full live async CRUD (Create, Read, Update, Delete) with error handling and fallback demo mode if keys are placeholders. Return pure HTML only, no markdown fences."
         )
 
